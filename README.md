@@ -1,6 +1,6 @@
-# Rapid POS Klaviyo Connector - Version xx.xx.xx
-Updated December 31st, 2026
-
+# Rapid POS Klaviyo Connector - Coming Soon
+**Version:** Pending Finalization  
+**Updated:** December 31, 2026
 ---
 
 ## Overview
