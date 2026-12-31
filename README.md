@@ -97,7 +97,7 @@ Please contact Rapid for a quote if you are interested in a customized add-on-th
 
 The Klaviyo Connector includes a user interface for managing configuration options that control how the connector interacts with Klaviyo and Counterpoint.  
 
-![Klaviyo Configuration screen](./images/counterpoint-klaviyo-configuration.png)
+<img width="917" height="1109" alt="image" src="https://github.com/user-attachments/assets/628781c5-fb73-43f8-98b3-583f0e32252f" />
 
 For clients who use **multiple Klaviyo accounts**, a separate configuration record will exist for each account.
 
