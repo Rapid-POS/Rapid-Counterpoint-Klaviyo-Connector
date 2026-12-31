@@ -9,6 +9,9 @@ The Rapid Klaviyo Connector automatically syncs customer and sales data from Cou
 
 If configured, **Phone 1** or **Mobile Phone 1** can be included to support Klaviyo SMS marketing.
 
+> [!IMPORTANT]
+> After any connector upgrade, the number of customers sent to Klaviyo each day is capped until you review your Klaviyo data and turn throttling off. See [Section 15: Post-Upgrade Throttling](#section-15-post-upgrade-throttling).
+
 ---
 ## Minimum System Requirements:
 - Minimum Counterpoint version: **8.5.6.2**  
@@ -40,6 +43,7 @@ If your system does not meet these minimum requirements, please consult your Car
 - [Section 12: Klaviyo Connector Execution and Sync Timing](#section-12-klaviyo-connector-execution-and-sync-timing)
 - [Section 13: Customer Profile Sync Logic and Workflow](#section-13-customer-profile-sync-logic-and-workflow)
 - [Section 14: Managing Customer Email and Phone Updates](#section-14-managing-customer-email-and-phone-updates)
+- [Section 15: Post-Upgrade Throttling](#section-15-post-upgrade-throttling)
 - [Conclusion](#conclusion)
 
 ---
@@ -52,11 +56,9 @@ The Klaviyo Connector adds a **Klaviyo Customers** button within Counterpoint, p
 
 The email address on the Klaviyo customer record is populated from **Email Address 1** on the Counterpoint customer record.
 
-Depending on configuration, the SMS phone number is populated from either **Phone 1** or **Mobile Phone 1** on the Counterpoint customer record, **only when it meets the following criteria**:
-- Contains **exactly 10 numeric digits**
-- Does **not** include letters 
+Depending on configuration, the SMS phone number is populated from either **Phone 1** or **Mobile Phone 1** on the Counterpoint customer record, **only when it contains exactly 10 numeric digits**, not counting the country code. Punctuation, spaces, and letters are ignored when the digits are counted.
 
-If the configured phone number field contains more than or fewer than 10 digits, or if it includes letters, the SMS number will **not** be pushed to Klaviyo.
+If the configured phone number field has more or fewer than 10 digits after the country code is removed, the SMS number will **not** be pushed to Klaviyo.
 
 ![Klaviyo Customer Record](./images/counterpoint-klaviyo-customer-record.png)
 
@@ -64,7 +66,7 @@ If the configured phone number field contains more than or fewer than 10 digits,
 
 All Klaviyo customer records can also be accessed from:
 
-**Connectors > Klaviyo > Klaviyo Customer Records**
+**Connectors > Klaviyo > Klaviyo Customers**
 
 This view allows records to be displayed in **table view**, where filters can be applied to review customers based on their current sync status.
 
@@ -81,6 +83,8 @@ Each Klaviyo customer record includes a sync status value indicating its current
 - **6** – Invalid SMS number  
 - **9** – Sync error; requires remediation before it can be re-synced  
 
+Customers held back by the daily throttle cap ([Section 15](#section-15-post-upgrade-throttling)) stay at status **1** until they can be sent. Nothing is lost.
+
 ### Add-on-the-Fly Klaviyo Customer Form (Optional)
 
 An optional **Klaviyo Customers Add-on-the-Fly** form can be configured to give cashiers limited access to Klaviyo customer records, if desired.
@@ -93,7 +97,7 @@ Please contact Rapid for a quote if you are interested in a customized add-on-th
 
 The Klaviyo Connector includes a user interface for managing configuration options that control how the connector interacts with Klaviyo and Counterpoint.  
 
-<img width="843" height="1016" alt="image" src="https://github.com/user-attachments/assets/47c202d5-b9e2-4769-99c7-66b08ca5efe4" />
+![Klaviyo Configuration screen](./images/counterpoint-klaviyo-configuration.png)
 
 For clients who use **multiple Klaviyo accounts**, a separate configuration record will exist for each account.
 
@@ -112,7 +116,7 @@ For clients who use **multiple Klaviyo accounts**, a separate configuration reco
 Controls when Klaviyo customer records are automatically created from Counterpoint.
 
 - **EMAIL ONLY**  
-  A Klaviyo customer record is automatically created when a customer is added to Counterpoint with **Email Address 1**.  
+  A Klaviyo customer record is automatically created when a customer with a valid **Email Address 1** is added or edited in Counterpoint, if no Klaviyo customer record already uses that email address.  
   - If the configured phone number (**Mobile Phone 1** or **Phone 1**) is also present, it will be included on the Klaviyo profile.
   - SMS subscription configuration is handled separately.
 
@@ -188,14 +192,14 @@ Defines how opt-outs are sent to Klaviyo:
 
 - **Suppressed**  
   Opt-outs are pushed as suppressed profiles.  
-  This typically affects email lists only and does not appear to impact SMS lists.
+  This option is available for the email list only. The SMS list supports **Unsubscribed** only.
 
 ### Phone # for Klaviyo
 Defines which Counterpoint Customer Record phone number field is used to populate the Klaviyo **SMS Number – Mobile Phone** profile property.
 - Supported options:
   - **Mobile Phone 1**
   - **Phone 1**
-- If the selected phone field does not meet the _exactly 10 numeric digits_ requirement, the phone number will not be sent to Klaviyo
+- If the selected phone field does not contain exactly 10 numeric digits (not counting the country code), the phone number will not be sent to Klaviyo
 - This setting controls **which phone number is populated**, not SMS subscription consent.
 
 ### SMS Country Code
@@ -221,7 +225,7 @@ Controls whether Klaviyo profiles can create new Counterpoint customer records.
   New Counterpoint customer records will not be created by the connector.
 
 **Important Notes:**
-- Updating existing Counterpoint customer records is **independent** of this setting. Refer to **SECTION 3: Klaviyo Field Mapping – Customers Down**.
+- Updating existing Counterpoint customer records is **independent** of this setting. Refer to **SECTION 4: Klaviyo Field Mapping – Customers Down**.
 - Importing customers can result in **duplicate records** if email addresses were not previously captured in Counterpoint.
 - Duplicates can be merged manually, but this can be especially problematic for clients using **DL Scan** or **3310 forms**.
 - Consult with your **Business Analyst**, **vCIO**, or **Project Manager** before enabling this feature.
@@ -232,15 +236,35 @@ This configuration setting to support automatic capitalization of customer field
 When enabled, customer information such as names and address-related fields can be automatically converted to uppercase formatting to maintain consistency between CounterPoint and Klaviyo customer records.
 
 
-### Ticket History Start and End Dates
-- Enables syncing of previously posted (historical) tickets to Klaviyo.
-- Intended for **one-time use only**.
+### Documents Up Start Date, Look Back Days, and Queue Batch Size
+These settings control how far back the connector looks for posted (historical) tickets to send to Klaviyo.
+
+- **Documents Up Look Back Days**  
+  How many days back to look for posted tickets. The window rolls forward automatically each day. Enter it as a **negative** number. The default is **-7** (the past 7 days).
+- **Documents Up Start Date**  
+  An optional date used to shorten the look-back window. The connector uses whichever is later: this date or the look-back window. To load older history, the look-back days must also be increased.
+- **Documents Up Queue Batch Size**  
+  How many historical tickets are added to the queue at a time.
 
 **Important:**
-- Do **not** enable this yourself. Consult with your Business Analyst.
-- Running history syncs multiple times with overlapping dates will result in **duplicate data** in Klaviyo.
-- If either date is left blank, historical tickets will not sync.
-- After the specified date range is processed, the configuration automatically resets to null.
+- Do **not** change these settings yourself. Consult with your Business Analyst.
+- Tickets that are already queued or already sent are skipped.
+- When there are no more tickets to send, the start date and batch size are cleared automatically. Look Back Days keeps its value.
+
+### Delete Read Alerts from Message Center After Days
+Read Klaviyo alerts are deleted from the Message Center once they are older than this number of days. Unread alerts are never deleted. The default is **30**. Enter **0** to turn this off.
+
+### Klaviyo Plan Contact Limit
+Your Klaviyo plan's contact allowance. The connector reads it from Klaviyo automatically if the API key has the `usage:read` scope. Otherwise, it must be entered here. It sets the size of the daily throttle cap.
+
+> [!IMPORTANT]
+> While throttling is on, no customers are sent to Klaviyo if this value is blank.
+
+### Customer Throttling Enabled
+Checked while post-upgrade throttling is on. It is set automatically after a version change and is turned off from **Connectors > Klaviyo > Disable Klaviyo Throttle**. Do not change it here. See [Section 15](#section-15-post-upgrade-throttling).
+
+### Customer Throttle (% of Plan Contact Limit per Day)
+The share of the plan contact limit that can be sent to Klaviyo per day while throttling is on. The default is **3.33**.
 
 ### Other Configuration Options
 Additional configuration fields exist for internal use by Rapid programmers. These options are used to optimize performance or assist with troubleshooting and should not be modified by end users.
@@ -260,6 +284,8 @@ Note: This is best viewed in _table view_.
 Calculated fields are not included by default. Any request to add calculated fields must be reviewed and quoted separately by Rapid.
 
 **Note:** **Email Address 1** is a required field and must be sent to Klaviyo.
+
+**Create Property When Blank:** When checked, the property is created on the Klaviyo profile even if the Counterpoint field is blank. When unchecked, blank fields are not sent.
 
 ### Standard Customer Profile Fields Sent to Klaviyo
 
@@ -343,6 +369,8 @@ This setting controls how blank values from Klaviyo are handled during import:
 ## SECTION 5: Klaviyo Custom Properties – Documents Up
 
 Documents including **tickets**, **orders**, and **layaways** are automatically sent from Counterpoint to Klaviyo. These documents appear in Klaviyo as **metrics**.
+
+Documents are sent only for stores that Rapid has enabled for the Klaviyo account during setup, and only for customers who have a Klaviyo customer record. If a store's tickets are not reaching Klaviyo, or you open a new store, contact Rapid.
 
 This data is sent to Klaviyo for availability and flexibility, it does not need to be actively used. Once present, the metrics can be leveraged to build **flows**, **segments**, or **reporting**, if desired.
 
@@ -528,8 +556,9 @@ This is especially useful in scenarios such as:
 - Repeated error messages following a temporary internet outage
 - High-volume alert conditions that have already been reviewed or acknowledged
 
-Marking messages as read stops the pop-up notifications but does **not** delete the messages. All connector messages remain accessible in Counterpoint and can be reviewed at any time.
-### Mail Group ID Support for Counterpoint Messaging Accounts
+Marking messages as read stops the pop-up notifications but does **not** delete the messages right away. Read messages remain accessible in Counterpoint until they are deleted automatically (see below).
+
+Alerts are marked as read automatically once they are older than the number of days set in **Mark Alerts as Read in Message Center After Days**. The default is **3**. Read alerts are deleted once they are older than the number of days set in **Delete Read Alerts from Message Center After Days**. The default is **30**.
 
 ---
 
@@ -552,6 +581,8 @@ The connector processes different types of data on separate schedules:
 
 If a document being synced contains a **new customer**, the customer profile is created in Klaviyo **immediately as part of the document sync**. The connector does not wait for the next 15-minute customer profile sync cycle.
 
+While post-upgrade throttling is on, a daily cap limits how many customers are sent to Klaviyo. See [Section 15](#section-15-post-upgrade-throttling).
+
 For details on how customer profile changes are evaluated and synchronized between Klaviyo and Counterpoint, refer to **SECTION 13: Customer Profile Sync Logic and Workflow**.
 
 ---
@@ -571,8 +602,9 @@ The connector first retrieves profile changes made in Klaviyo and evaluates whet
 
 Behavior depends on configuration settings:
 
-- If **Insert/Update Customers** is **enabled**, all configured fields are synced down from Klaviyo to Counterpoint.
-- If **Insert/Update Customers** is **disabled**, only **subscription status changes** are synced down.
+- **Subscription status changes** are always synced down.
+- Fields set to **Update Existing** or **Insert and Update** in **Klaviyo Field Mapping – Customers Down** are updated on existing Counterpoint customers.
+- New Counterpoint customers are created only if **Insert New Customer Records** is enabled.
 
 ### Step 2: Sync Changes from Counterpoint Up to Klaviyo
 
@@ -618,11 +650,11 @@ This behavior is expected and prevents duplicate Klaviyo profiles from being cre
 
 If a Klaviyo customer record already exists in Counterpoint for a given email address, and a user attempts to assign that **same Email Address 1** to a different Counterpoint customer record (either by editing an existing customer or creating a new one):
 
-- Counterpoint blocks the action.
-- An error is returned to the user.
-- The connector does **not** allow a second Counterpoint customer to be linked to the same Klaviyo profile.
+- Counterpoint allows the change, so customer edits and order entry are not interrupted.
+- Only the original customer continues to sync with Klaviyo.
+- The second customer is **not** sent to Klaviyo and is not linked to the same Klaviyo profile.
 
-This prevents multiple Counterpoint customer records from sharing a single Klaviyo profile.
+This lets several Counterpoint customers share an email address, such as a family or business account, while preventing them from sharing a single Klaviyo profile.
 
 ### Handling Merged Customers in Counterpoint
 
@@ -635,12 +667,36 @@ It is recommended to **manually delete** the detached Klaviyo customer record af
 
 ---
 
+## SECTION 15: Post-Upgrade Throttling
+
+After any connector version change, the connector limits how many customers it sends to Klaviyo each day until you review the data and turn throttling off. If an update has a defect, it reaches a small group of customers instead of your whole list.
+
+### The Daily Cap
+
+While throttling is on, the connector sends no more than a set share of your Klaviyo plan's contact limit each day. The default is **3.33%**. For example, a plan with 10,000 contacts would send up to 333 customers per day.
+
+- Customers that were not sent stay at status **1** and go out on a later day. Nothing is lost.
+- Throttling does not end on its own. It continues until you turn it off.
+- If **Klaviyo Plan Contact Limit** is blank and the connector cannot read it from Klaviyo, no customers are sent until it is set or throttling is turned off.
+
+### Turning Throttling Off
+
+1. Review the customers that have synced to Klaviyo since the upgrade.
+2. In Counterpoint, go to **Connectors > Klaviyo > Disable Klaviyo Throttle**.
+
+The next run goes back to the normal rate. No restart is needed. If the menu option is not on your menu, contact Rapid Support.
+
+### Message Center Alerts
+
+- **Throttling enabled** – Sent when a version change turns throttling on.
+- **Plan contact limit missing** – Sent daily while throttling is on and no plan contact limit is available, because no customers are being sent.
+
+---
+
 ## Conclusion
 
 The Rapid Klaviyo Connector streamlines the exchange of customer profiles and transactional data between Counterpoint and Klaviyo, enabling powerful email and SMS marketing, accurate segmentation, and automated flows.
 
 Before go-live, review configuration settings, field mappings, and list configurations to ensure customer data and subscription preferences are handled correctly. After deployment, monitor customer and document sync status views to identify invalid data or records requiring remediation.
 
-For assistance with configuration changes, custom field mapping, event setup, or troubleshooting, contact Rapid Support.  
-
-  
+For assistance with configuration changes, custom field mapping, event setup, or troubleshooting, contact Rapid Support.
